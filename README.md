@@ -1,5 +1,11 @@
 # PC Stats Monitor - ESP32 OLED Display
 
+> **Fork note:** this fork adds an **M5StickC Plus2** port
+> (`pio run -e m5stickc-plus2`). Upstream SmallOLED-PCMonitor targets monochrome
+> 128x64 OLEDs only and does not accept board ports, so the M5StickC Plus2 work
+> lives here. See [M5STICKC-PLUS2.md](M5STICKC-PLUS2.md) for build steps,
+> button mapping and limitations.
+
 [![Youtube Video](https://github.com/user-attachments/assets/d5232fde-a2ae-46ae-b4b4-74f2164f222e)](https://www.youtube.com/watch?v=D6zZIyOvWjY)
 
 3D Printable case:

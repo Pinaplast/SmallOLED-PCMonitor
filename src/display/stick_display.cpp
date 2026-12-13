@@ -8,8 +8,19 @@
  * tables are built once per panel width.
  */
 
-#include "stick_display.h"
 #include "../config/user_config.h"
+
+// This backend exists only in the m5stickc-plus2 environment. Guarding the
+// whole file keeps M5Unified (a dependency of that environment alone) out of
+// every OLED build; without this, stick_display.cpp was compiled everywhere
+// and pulled <M5Unified.h> into the SSD1306/SH1106/CH1116 builds.
+#ifndef DISPLAY_TYPE
+#define DISPLAY_TYPE DEFAULT_DISPLAY_TYPE
+#endif
+
+#if DISPLAY_TYPE == 3
+
+#include "stick_display.h"
 #include <string.h>
 
 #ifndef STICK_DISPLAY_MAX_W
@@ -72,3 +83,5 @@ void StickDisplay::setContrast(uint8_t v) {
   lastContrast_ = v;
   M5.Display.setBrightness(v);
 }
+
+#endif  // DISPLAY_TYPE == 3

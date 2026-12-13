@@ -5,6 +5,11 @@ A community port of SmallOLED-PCMonitor to the **M5StickC Plus2**
 It is a normal PlatformIO environment next to the existing OLED ones - the
 original ESP32-C3/S3 builds are untouched.
 
+Upstream maintains SmallOLED-PCMonitor for monochrome 128x64 OLEDs only and
+declined the port ([PR #72](https://github.com/Keralots/SmallOLED-PCMonitor/pull/72)),
+so this fork is the port's home. The port lives on `main` here and does not
+change the Companion App protocol.
+
 > **AI disclosure:** this port was written by an AI coding agent (OpenCode /
 > Big Pickle) from natural-language instructions. A human tested it on real
 > hardware and directed the work. Treat it as AI-generated code: read it before
