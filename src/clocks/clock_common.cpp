@@ -413,15 +413,29 @@ void displayIPClock() {
   display.drawLine(0, 19, SCREEN_WIDTH - 1, 19, DISPLAY_WHITE);
 
   // Size 2 only for short addresses: 192.168.0.10 is 12 chars = 144 px.
-  String ip = online ? WiFi.localIP().toString() : String("no IP");
-  int ipSize = ((int)ip.length() * 12 <= SCREEN_WIDTH) ? 2 : 1;
+  // Stack buffers instead of String: this runs every frame, and
+  // IPAddress::toString() allocates on the heap each time.
+  char ip[16];
+  if (online) {
+    IPAddress addr = WiFi.localIP();
+    snprintf(ip, sizeof(ip), "%u.%u.%u.%u", addr[0], addr[1], addr[2], addr[3]);
+  } else {
+    strcpy(ip, "no IP");
+  }
+  int ipLen = (int)strlen(ip);
+  int ipSize = (ipLen * 12 <= SCREEN_WIDTH) ? 2 : 1;
   display.setTextSize(ipSize);
-  display.setCursor((SCREEN_WIDTH - (int)ip.length() * 6 * ipSize) / 2, 28);
+  display.setCursor((SCREEN_WIDTH - ipLen * 6 * ipSize) / 2, 28);
   display.print(ip);
 
   display.setTextSize(1);
-  String line = online ? ("WiFi: " + WiFi.SSID()) : String("WiFi: not connected");
-  if (line.length() > 21) line = line.substring(0, 21);
-  display.setCursor((SCREEN_WIDTH - (int)line.length() * 6) / 2, 50);
+  char line[32];
+  if (online) {
+    snprintf(line, sizeof(line), "WiFi: %s", WiFi.SSID().c_str());
+  } else {
+    strcpy(line, "WiFi: not connected");
+  }
+  if (strlen(line) > 21) line[21] = '\0';
+  display.setCursor((SCREEN_WIDTH - (int)strlen(line) * 6) / 2, 50);
   display.print(line);
 }

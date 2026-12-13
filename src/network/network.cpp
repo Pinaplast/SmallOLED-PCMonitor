@@ -11,6 +11,7 @@
 #include "../viz/visualizer.h"
 #include "improv_setup.h"
 #include <Preferences.h>
+#include <esp_task_wdt.h>
 
 #if QR_SETUP_ENABLED
 #include "qrcode.h"
@@ -146,6 +147,7 @@ bool connectManualWiFi(const char* ssid, const char* password) {
   }
 }
 
+#if defined(M5STICKC_PLUS2)
 // ========== Known WiFi Networks (multi-SSID) ==========
 // WiFiManager only remembers one network. To let the stick move between
 // locations, keep up to WIFI_NET_MAX networks (most recently used first) in the
@@ -185,7 +187,7 @@ static void rememberWiFiNetwork(const String &ssid, const String &pass) {
     }
   }
   // psk() is empty for an open network; keep what was stored for this SSID.
-  String keepPass = (known >= 0) ? wifiNetPass[known] : pass;
+  String keepPass = (known >= 0 && pass.isEmpty()) ? wifiNetPass[known] : pass;
 
   // Rebuild with the network that just worked at the front: newest first is
   // the one most likely to be used again at the next boot.
@@ -201,6 +203,18 @@ static void rememberWiFiNetwork(const String &ssid, const String &pass) {
     passes[n] = wifiNetPass[i];
     n++;
   }
+
+  // The RAM arrays mirror what is stored in NVS, so an identical list means
+  // nothing changed: skip the flash writes. NVS erases whole pages, and this
+  // runs on every reconnect, which would otherwise rewrite the same sectors
+  // for no reason.
+  bool unchanged = (n == wifiNetCount);
+  for (int i = 0; unchanged && i < n; i++) {
+    if (ssids[i] != wifiNetSsid[i] || passes[i] != wifiNetPass[i]) {
+      unchanged = false;
+    }
+  }
+  if (unchanged) return;
 
   wifiNetCount = n;
   for (int i = 0; i < n; i++) {
@@ -247,6 +261,7 @@ static bool connectToKnownWiFi(const String &ssid, const String &pass,
       return true;
     }
     if (st == WL_NO_SSID_AVAIL || st == WL_CONNECT_FAILED) break;
+    esp_task_wdt_reset();  // the reconnect path blocks the loop task here
     delay(100);
   }
   WiFi.disconnect(false, false);
@@ -276,6 +291,9 @@ static bool connectKnownWiFiNetworks(uint32_t timeoutMs, int maxTries) {
     }
   }
   WiFi.scanDelete();
+  // The scan alone can eat most of the 15 s task watchdog window (see
+  // esp_task_wdt_init() in main.cpp), so feed it before the connect attempt.
+  esp_task_wdt_reset();
 
   if (presentCount == 0) {
     Serial.println("No known WiFi network in range");
@@ -308,6 +326,7 @@ static void waitForIPAddress() {
     delay(100);
   }
 }
+#endif  // M5STICKC_PLUS2: multi-SSID WiFi
 
 // ========== Network Initialization ==========
 void initNetwork() {
@@ -331,6 +350,7 @@ void initNetwork() {
 
   bool connected = false;
 
+#if defined(M5STICKC_PLUS2)
   // Try every network remembered from earlier sessions (newest first). This is
   // what makes moving the stick between home/office work without re-entering
   // credentials. WiFiManager's single saved network is the fallback below.
@@ -339,6 +359,7 @@ void initNetwork() {
     if (displayAvailable) displayConnecting();
     connected = connectKnownWiFiNetworks(6000, WIFI_NET_MAX);
   }
+#endif
 
   if (!connected) {
     connected = (strlen(AP_PASSWORD) > 0)
@@ -394,13 +415,17 @@ void initNetwork() {
   }
 
   Serial.println("WiFi Connected!");
+#if defined(M5STICKC_PLUS2)
   waitForIPAddress();
+#endif
   Serial.print("IP Address: ");
   Serial.println(WiFi.localIP());
 
+#if defined(M5STICKC_PLUS2)
   // Keep the network that worked (also covers credentials just typed into the
   // config portal) so the next boot can skip the portal.
   rememberWiFiNetwork(WiFi.SSID(), WiFi.psk());
+#endif
 
   // Set WiFi TX power for connected operation (full range by default; lower via
   // WIFI_STA_TX_POWER in user_config.h if a clone board brownouts/drops STA).
@@ -509,6 +534,7 @@ void handleWiFiReconnection() {
     unsigned long currentMillis = millis();
     if (currentMillis - lastReconnectAttempt > WIFI_RECONNECT_INTERVAL) {
       Serial.println("Attempting WiFi reconnection...");
+#if defined(M5STICKC_PLUS2)
       // Try every remembered network, not just the last one: after moving the
       // stick the previous AP may be gone while another saved one is in range.
       if (wifiNetCount > 0) {
@@ -516,6 +542,9 @@ void handleWiFiReconnection() {
       } else {
         WiFi.reconnect();
       }
+#else
+      WiFi.reconnect();
+#endif
       lastReconnectAttempt = currentMillis;
     }
 
